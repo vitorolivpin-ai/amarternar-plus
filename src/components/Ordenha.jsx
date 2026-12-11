@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   Droplets,
@@ -18,6 +18,14 @@ import {
 } from 'recharts';
 
 import { useStore } from '../store';
+import AlarmeOrdenhaConfig from './AlarmeOrdenhaConfig';
+
+// Data e hora local no formato do campo datetime-local (AAAA-MM-DDTHH:MM).
+function localDateTimeNow() {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
+}
 
 export default function Ordenha() {
   const {
@@ -26,12 +34,14 @@ export default function Ordenha() {
     ordenhaRecords,
     addOrdenhaRecord,
     getNextPumpingEstimate,
+    openPumpingFormRequest,
+    clearOpenPumpingForm,
   } = useStore();
 
   const [showForm, setShowForm] = useState(false);
 
   const [formData, setFormData] = useState({
-    date: new Date().toISOString().slice(0, 16),
+    date: localDateTimeNow(),
     duration: '',
     quantity: '',
     breast: 'both',
@@ -39,6 +49,19 @@ export default function Ordenha() {
   });
 
   const locale = language === 'en' ? 'en-US' : 'pt-BR';
+
+  // Abre o formulário quando a usuária toca em "Registrar ordenha agora" no alarme.
+  useEffect(() => {
+    if (openPumpingFormRequest) {
+      setFormData((current) => ({
+        ...current,
+        date: localDateTimeNow(),
+      }));
+      setShowForm(true);
+      clearOpenPumpingForm();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [openPumpingFormRequest, clearOpenPumpingForm]);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -58,7 +81,7 @@ export default function Ordenha() {
     });
 
     setFormData({
-      date: new Date().toISOString().slice(0, 16),
+      date: localDateTimeNow(),
       duration: '',
       quantity: '',
       breast: 'both',
@@ -278,6 +301,8 @@ export default function Ordenha() {
           </form>
         </div>
       )}
+
+      <AlarmeOrdenhaConfig />
 
       <div className="rounded-2xl border border-[#E6E6FA]/30 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center gap-2">

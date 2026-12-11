@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import {
+  DEFAULT_ALARM_SETTINGS,
+  computeNextPumping,
+} from './utils/alarmeOrdenha';
 
 const translations = {
   pt: {
@@ -1341,6 +1345,12 @@ export const useStore = create(
         },
       ],
 
+      // Alarme da próxima ordenha
+      pumpingAlarm: { ...DEFAULT_ALARM_SETTINGS },
+      alarmSnoozedUntil: null,
+      lastAlarmFiredFor: null,
+      openPumpingFormRequest: 0,
+
       tasks: [
         {
           id: 1,
@@ -1486,8 +1496,46 @@ export const useStore = create(
               id: Date.now(),
             },
             ...state.ordenhaRecords,
-          ],
+          ].sort((a, b) => new Date(b.date) - new Date(a.date)),
+          // Novo registro reinicia o ciclo do alarme.
+          alarmSnoozedUntil: null,
+          lastAlarmFiredFor: null,
         })),
+
+      setPumpingAlarm: (settings) =>
+        set((state) => ({
+          pumpingAlarm: {
+            ...DEFAULT_ALARM_SETTINGS,
+            ...state.pumpingAlarm,
+            ...settings,
+          },
+          alarmSnoozedUntil: null,
+          lastAlarmFiredFor: null,
+        })),
+
+      snoozePumpingAlarm: (minutes) =>
+        set((state) => ({
+          alarmSnoozedUntil: new Date(
+            Date.now() +
+              (minutes || state.pumpingAlarm?.snoozeMinutes || 10) * 60 * 1000
+          ).toISOString(),
+        })),
+
+      markAlarmFired: (key) =>
+        set({
+          lastAlarmFiredFor: key,
+          alarmSnoozedUntil: null,
+        }),
+
+      requestOpenPumpingForm: () =>
+        set({
+          openPumpingFormRequest: Date.now(),
+        }),
+
+      clearOpenPumpingForm: () =>
+        set({
+          openPumpingFormRequest: 0,
+        }),
 
       addTask: (task) =>
         set((state) => ({
@@ -1517,34 +1565,11 @@ export const useStore = create(
           tasks: state.tasks.filter((task) => task.id !== taskId),
         })),
 
-      getNextPumpingEstimate: () => {
-        const records = get().ordenhaRecords;
-
-        if (records.length < 2) {
-          return null;
-        }
-
-        const intervals = [];
-
-        for (
-          let index = 0;
-          index < Math.min(records.length - 1, 5);
-          index += 1
-        ) {
-          intervals.push(
-            new Date(records[index].date) -
-              new Date(records[index + 1].date)
-          );
-        }
-
-        const averageInterval =
-          intervals.reduce((total, interval) => total + interval, 0) /
-          intervals.length;
-
-        return new Date(
-          new Date(records[0].date).getTime() + averageInterval
-        );
-      },
+      getNextPumpingEstimate: () =>
+        computeNextPumping(get().ordenhaRecords, {
+          ...DEFAULT_ALARM_SETTINGS,
+          ...get().pumpingAlarm,
+        }),
     }),
 
     {
@@ -1556,6 +1581,9 @@ export const useStore = create(
         language: state.language,
         ordenhaRecords: state.ordenhaRecords,
         tasks: state.tasks,
+        pumpingAlarm: state.pumpingAlarm,
+        alarmSnoozedUntil: state.alarmSnoozedUntil,
+        lastAlarmFiredFor: state.lastAlarmFiredFor,
       }),
     }
   )
