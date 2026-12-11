@@ -30,6 +30,7 @@ import Login from './components/Login';
 import MapaLocais from './components/MapaLocais';
 import Onboarding from './components/Onboarding';
 import Ordenha from './components/Ordenha';
+import AlarmeOrdenhaAviso from './components/AlarmeOrdenhaAviso';
 import Perfil from './components/Perfil';
 import Privacidade from './components/Privacidade';
 import RetornoTrabalho from './components/RetornoTrabalho';
@@ -299,7 +300,27 @@ export default function App() {
     finishSuggestions,
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState('home');
+  // Abre direto na aba de ordenha quando a usuária toca na notificação do alarme.
+  const [activeTab, setActiveTab] = useState(() =>
+    new URLSearchParams(window.location.search).get('aba') === 'ordenha'
+      ? 'ordenha'
+      : 'home'
+  );
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+
+    function handleMessage(event) {
+      if (event.data?.type === 'OPEN_ORDENHA') {
+        setActiveTab('ordenha');
+      }
+    }
+
+    navigator.serviceWorker.addEventListener('message', handleMessage);
+
+    return () =>
+      navigator.serviceWorker.removeEventListener('message', handleMessage);
+  }, []);
   const [showEmergencias, setShowEmergencias] = useState(false);
 
   const [profile, setProfile] = useState(() => {
@@ -651,6 +672,8 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      <AlarmeOrdenhaAviso onOpenOrdenha={() => setActiveTab('ordenha')} />
 
       {showEmergencias && (
         <div
